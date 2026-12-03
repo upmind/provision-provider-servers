@@ -512,12 +512,15 @@ class XMLCommand
             </data>
         </packet>
     */
-    public function stopServer(string $serverId): string
+    public function stopServer(string $serverId, bool $force = true): string
     {
-        $body = $this->setCommandElements('stop', [
-            $this->createElement('eid', $serverId),
-            $this->createElement('force'),
-        ]);
+        $elements = [$this->createElement('eid', $serverId)];
+
+        if ($force) {
+            $elements[] = $this->createElement('force');
+        }
+
+        $body = $this->setCommandElements('stop', $elements);
 
         return $this->build($body);
     }
