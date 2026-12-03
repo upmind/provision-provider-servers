@@ -2,7 +2,7 @@
 
 All notable changes to the package will be documented in this file.
 
-## UNRELEASED
+## [v4.0.11](https://github.com/upmind-automation/provision-provider-servers/releases/tag/v4.0.11) - 2026-12-03
 
 - Add ShutdownParams with optional `force` to shutdown(); implement forced power-off for OnApp, Virtfusion, Virtualizor and Virtuozzo
 
