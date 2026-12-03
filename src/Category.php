@@ -9,6 +9,7 @@ use Upmind\ProvisionBase\Provider\DataSet\AboutData;
 use Upmind\ProvisionProviders\Servers\Data\ChangeRootPasswordParams;
 use Upmind\ProvisionProviders\Servers\Data\CreateParams;
 use Upmind\ProvisionProviders\Servers\Data\EmptyResult;
+use Upmind\ProvisionProviders\Servers\Data\RebootParams;
 use Upmind\ProvisionProviders\Servers\Data\ReinstallParams;
 use Upmind\ProvisionProviders\Servers\Data\ResizeParams;
 use Upmind\ProvisionProviders\Servers\Data\ServerIdentifierParams;
@@ -59,9 +60,9 @@ abstract class Category extends BaseCategory
     abstract public function reinstall(ReinstallParams $params): ServerInfoResult;
 
     /**
-     * Reboot (shutdown then power-on) a running server.
+     * Reboot (shutdown then power-on) a running server. Set force to hard reset without a graceful shutdown.
      */
-    abstract public function reboot(ServerIdentifierParams $params): ServerInfoResult;
+    abstract public function reboot(RebootParams $params): ServerInfoResult;
 
     /**
      * Shut down a running server. Set force to cut power without a graceful shutdown.

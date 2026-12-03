@@ -17,6 +17,7 @@ use Upmind\ProvisionProviders\Servers\Category;
 use Upmind\ProvisionProviders\Servers\Data\ChangeRootPasswordParams;
 use Upmind\ProvisionProviders\Servers\Data\CreateParams;
 use Upmind\ProvisionProviders\Servers\Data\EmptyResult;
+use Upmind\ProvisionProviders\Servers\Data\RebootParams;
 use Upmind\ProvisionProviders\Servers\Data\ReinstallParams;
 use Upmind\ProvisionProviders\Servers\Data\ResizeParams;
 use Upmind\ProvisionProviders\Servers\Data\ServerIdentifierParams;
@@ -155,7 +156,7 @@ class Provider extends Category implements ProviderInterface
     /**
      * @inheritDoc
      */
-    public function reboot(ServerIdentifierParams $params): ServerInfoResult
+    public function reboot(RebootParams $params): ServerInfoResult
     {
         try {
             $this->api()->reboot($params->instance_id);
