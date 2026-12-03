@@ -208,11 +208,11 @@ class ApiClient
         $this->makeRequest($xml);
     }
 
-    public function stop(string $serverId): void
+    public function stop(string $serverId, bool $force = true): void
     {
         $create = new XMLCommand();
 
-        $xml = $create->stopServer($serverId);
+        $xml = $create->stopServer($serverId, $force);
 
         $this->makeRequest($xml);
     }

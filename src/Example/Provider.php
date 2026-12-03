@@ -15,6 +15,7 @@ use Upmind\ProvisionProviders\Servers\Data\ReinstallParams;
 use Upmind\ProvisionProviders\Servers\Data\ResizeParams;
 use Upmind\ProvisionProviders\Servers\Data\ServerIdentifierParams;
 use Upmind\ProvisionProviders\Servers\Data\ServerInfoResult;
+use Upmind\ProvisionProviders\Servers\Data\ShutdownParams;
 use Upmind\ProvisionProviders\Servers\Data\ConnectionResult;
 use Upmind\ProvisionProviders\Servers\Data\GetConnectionParams;
 use Upmind\ProvisionProviders\Servers\Example\Data\Configuration;
@@ -112,7 +113,7 @@ class Provider extends Category implements ProviderInterface
     /**
      * @inheritDoc
      */
-    public function shutdown(ServerIdentifierParams $params): ServerInfoResult
+    public function shutdown(ShutdownParams $params): ServerInfoResult
     {
         throw $this->errorResult('Not implemented');
     }

@@ -2,6 +2,10 @@
 
 All notable changes to the package will be documented in this file.
 
+## UNRELEASED
+
+- Add ShutdownParams with optional `force` to shutdown(); implement forced power-off for OnApp, Virtfusion, Virtualizor and Virtuozzo
+
 ## [v4.0.10](https://github.com/upmind-automation/provision-provider-servers/releases/tag/v4.0.10) - 2026-11-02
 
 - Add `token` connection type to ConnectionResult

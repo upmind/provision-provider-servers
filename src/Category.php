@@ -13,6 +13,7 @@ use Upmind\ProvisionProviders\Servers\Data\ReinstallParams;
 use Upmind\ProvisionProviders\Servers\Data\ResizeParams;
 use Upmind\ProvisionProviders\Servers\Data\ServerIdentifierParams;
 use Upmind\ProvisionProviders\Servers\Data\ServerInfoResult;
+use Upmind\ProvisionProviders\Servers\Data\ShutdownParams;
 use Upmind\ProvisionProviders\Servers\Data\ConnectionResult;
 use Upmind\ProvisionProviders\Servers\Data\GetConnectionParams;
 
@@ -63,9 +64,9 @@ abstract class Category extends BaseCategory
     abstract public function reboot(ServerIdentifierParams $params): ServerInfoResult;
 
     /**
-     * Shut down a running server.
+     * Shut down a running server. Set force to cut power without a graceful shutdown.
      */
-    abstract public function shutdown(ServerIdentifierParams $params): ServerInfoResult;
+    abstract public function shutdown(ShutdownParams $params): ServerInfoResult;
 
     /**
      * Boot a powered-off server.

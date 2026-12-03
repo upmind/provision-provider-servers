@@ -305,9 +305,10 @@ class ApiClient
         $this->makeRequest("/virtual_machines/{$serverId}/reboot.json", null, null, 'POST');
     }
 
-    public function shutdown(string $serverId): void
+    public function shutdown(string $serverId, bool $force = false): void
     {
-        $this->makeRequest("/virtual_machines/{$serverId}/shutdown.json", null, null, 'POST');
+        $action = $force ? 'stop' : 'shutdown';
+        $this->makeRequest("/virtual_machines/{$serverId}/{$action}.json", null, null, 'POST');
     }
 
     public function start(string $serverId): void
