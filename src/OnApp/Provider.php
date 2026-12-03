@@ -16,6 +16,7 @@ use Upmind\ProvisionProviders\Servers\Data\ReinstallParams;
 use Upmind\ProvisionProviders\Servers\Data\ResizeParams;
 use Upmind\ProvisionProviders\Servers\Data\ServerIdentifierParams;
 use Upmind\ProvisionProviders\Servers\Data\ServerInfoResult;
+use Upmind\ProvisionProviders\Servers\Data\ShutdownParams;
 use Upmind\ProvisionProviders\Servers\Data\ConnectionResult;
 use Upmind\ProvisionProviders\Servers\Data\GetConnectionParams;
 use Upmind\ProvisionProviders\Servers\OnApp\Data\Configuration;
@@ -200,7 +201,7 @@ class Provider extends Category implements ProviderInterface
      * @throws \Upmind\ProvisionBase\Exception\ProvisionFunctionError
      * @throws \Throwable
      */
-    public function shutdown(ServerIdentifierParams $params): ServerInfoResult
+    public function shutdown(ShutdownParams $params): ServerInfoResult
     {
         try {
             $info = $this->getServerInfoResult($params->instance_id);
@@ -209,7 +210,7 @@ class Provider extends Category implements ProviderInterface
                 return $info->setMessage('Virtual server already off');
             }
 
-            $this->api()->shutdown($params->instance_id);
+            $this->api()->shutdown($params->instance_id, (bool)$params->force);
 
             return $info->setMessage('Server is shutting down')->setState('Stopping');
         } catch (Throwable $e) {
