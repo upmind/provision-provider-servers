@@ -2,7 +2,7 @@
 
 All notable changes to the package will be documented in this file.
 
-## UNRELEASED
+## [v4.6.0](https://github.com/upmind-automation/provision-provider-servers/releases/tag/v4.6.0) - 2026-12-03
 
 - Add RebootParams with optional `force` to reboot()
 
