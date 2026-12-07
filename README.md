@@ -42,6 +42,48 @@ The following providers are currently implemented:
   - [Virtuozzo Hybrid Server 7](https://docs.virtuozzo.com/legacy/va61/Virtuozzo_Automator_Agent_XML_API_Reference.pdf)
   - [OnApp](https://docs.onapp.com/apim/6.0)
   - [Virtfusion](https://docs.virtfusion.com/api/)
+  - Pterodactyl (Application API)
+
+### Pterodactyl
+
+The Pterodactyl provider uses an HTTPS panel URL and an Application API key. It
+creates users without a supplied password so the panel can send its account
+creation notification. It uses exact email matches when resolving existing
+users. Each provider configuration needs an egg, location, and resource limits.
+
+Use the Application API, not a Client API key. Configure `panel_url`,
+`application_api_key`, `egg_id`, and `startup`. Optional settings include egg
+environment values, size presets, and database, allocation, and backup limits.
+The API key needs access to user search/create, server read/create/build
+update/suspend/unsuspend/delete, and the locations, nodes, eggs, and allocations
+used by the provider.
+
+Example configuration:
+
+```json
+{
+  "panel_url": "https://panel.example.com",
+  "application_api_key": "REPLACE_WITH_APPLICATION_API_KEY",
+  "egg_id": 1,
+  "startup": "java -jar server.jar"
+}
+```
+
+The `location` create parameter is a numeric panel location ID. The `image`
+parameter must match a Docker image supported by the configured egg. A size
+preset maps an Upmind size name to memory, CPU cores, and disk:
+
+```json
+{
+  "small": { "memory_mb": 2048, "cpu_cores": 2, "disk_mb": 20000 }
+}
+```
+
+Resizing preserves the current CPU percentage unless the requested CPU differs
+from the current rounded core count or the selected size preset specifies CPU.
+Explicit zero limits are rejected, but resize can retain a current unlimited
+limit. The shared create input has no stable per-server identifier. Check the
+panel before retrying a create request that times out.
 
 ## Functions
 

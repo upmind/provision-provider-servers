@@ -14,6 +14,7 @@ class LaravelServiceProvider extends ProvisionServiceProvider
         $this->bindCategory('servers', ServersCategory::class);
 
         // $this->bindProvider('servers', 'example', Example\Provider::class);
+        $this->bindProvider('servers', 'pterodactyl', Pterodactyl\Provider::class);
         $this->bindProvider('servers', 'linode', Linode\Provider::class);
         $this->bindProvider('servers', 'solusvm', SolusVM\Provider::class);
         $this->bindProvider('servers', 'virtualizor', Virtualizor\Provider::class);
