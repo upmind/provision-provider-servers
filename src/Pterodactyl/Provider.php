@@ -132,9 +132,13 @@ class Provider extends Category implements ProviderInterface
         $allocation = filter_var($attributes['allocation'] ?? null, FILTER_VALIDATE_INT);
         $currentLimits = is_array($attributes['limits'] ?? null) ? $attributes['limits'] : [];
         $currentFeatures = is_array($attributes['feature_limits'] ?? null) ? $attributes['feature_limits'] : [];
+        $currentCpuPercent = filter_var($currentLimits['cpu'] ?? 0, FILTER_VALIDATE_INT);
 
         if ($allocation === false || $allocation < 1) {
             $this->errorResult('The control panel did not return the server allocation.');
+        }
+        if ($currentCpuPercent === false || $currentCpuPercent < 0) {
+            $this->errorResult('The control panel returned an invalid CPU limit.');
         }
 
         $limits = $this->resolveLimits(
@@ -144,7 +148,7 @@ class Provider extends Category implements ProviderInterface
             $params->size ?? null,
             [
                 'memory_mb' => (int) ($currentLimits['memory'] ?? 0),
-                'cpu_cores' => (int) ceil(((int) ($currentLimits['cpu'] ?? 0)) / 100),
+                'cpu_cores' => (int) ceil($currentCpuPercent / 100),
                 'disk_mb' => (int) ($currentLimits['disk'] ?? 0),
             ],
             true
@@ -157,7 +161,9 @@ class Provider extends Category implements ProviderInterface
                 'swap' => (int) ($currentLimits['swap'] ?? 0),
                 'disk' => $limits['disk_mb'],
                 'io' => (int) ($currentLimits['io'] ?? 500),
-                'cpu' => $limits['cpu_cores'] * 100,
+                'cpu' => $limits['cpu_limit_changed']
+                    ? $limits['cpu_cores'] * 100
+                    : $currentCpuPercent,
             ],
             'feature_limits' => [
                 'databases' => (int) ($currentFeatures['databases'] ?? 0),
@@ -253,22 +259,40 @@ class Provider extends Category implements ProviderInterface
         $users = $this->request('GET', 'users', null, [
             'filter' => ['email' => $params->email],
         ]);
-        $records = $users['data'] ?? [];
+        $records = $users['data'] ?? null;
 
-        if (is_array($records) && isset($records[0]['attributes']['id'])) {
-            return (int) $records[0]['attributes']['id'];
+        if (!is_array($records)) {
+            $this->errorResult('The control panel returned incomplete customer data.');
+        }
+
+        foreach ($records as $record) {
+            $attributes = is_array($record) && is_array($record['attributes'] ?? null)
+                ? $record['attributes']
+                : [];
+            $email = $attributes['email'] ?? null;
+
+            if (is_string($email) && strcasecmp(trim($email), trim($params->email)) === 0) {
+                $userId = filter_var($attributes['id'] ?? null, FILTER_VALIDATE_INT);
+                if ($userId === false || $userId < 1) {
+                    $this->errorResult('The control panel returned an invalid customer identifier.');
+                }
+
+                return $userId;
+            }
+        }
+
+        if ($records !== []) {
+            $this->errorResult('The control panel returned users that do not exactly match the customer email address.');
         }
 
         [$firstName, $lastName] = $this->splitName($params->customer_name ?? null);
         $username = $this->makeUsername($params->email);
-        $password = bin2hex(random_bytes(24)) . 'A1!';
 
         $user = $this->request('POST', 'users', [
             'email' => $params->email,
             'username' => $username,
             'first_name' => $firstName,
             'last_name' => $lastName,
-            'password' => $password,
         ]);
         $attributes = $this->attributes($user);
 
@@ -276,7 +300,7 @@ class Provider extends Category implements ProviderInterface
     }
 
     /**
-     * @return array{memory_mb:int, cpu_cores:int, disk_mb:int}
+     * @return array{memory_mb:int, cpu_cores:int, disk_mb:int, cpu_limit_changed:bool}
      */
     private function resolveLimits(
         int|string|null $memoryMb,
@@ -284,12 +308,16 @@ class Provider extends Category implements ProviderInterface
         int|string|null $diskMb,
         ?string $size,
         array $fallback = [],
-        bool $allowZero = false
+        bool $allowZeroFallback = false
     ): array {
         $sizes = $this->configurationMap($this->configuration->sizes ?? null, 'sizes');
-        $preset = $size !== null && is_array($sizes[$size] ?? null)
-            ? $sizes[$size]
-            : [];
+        $preset = [];
+        if ($size !== null && $size !== '') {
+            if (!is_array($sizes[$size] ?? null)) {
+                $this->errorResult('The selected server size is not configured.');
+            }
+            $preset = $sizes[$size];
+        }
 
         $limits = [
             'memory_mb' => $memoryMb ?? $preset['memory_mb'] ?? $fallback['memory_mb'] ?? null,
@@ -297,17 +325,29 @@ class Provider extends Category implements ProviderInterface
             'disk_mb' => $diskMb ?? $preset['disk_mb'] ?? $fallback['disk_mb'] ?? null,
         ];
 
-        foreach ($limits as $value) {
+        foreach ($limits as $key => $value) {
+            $zeroFallbackAllowed = $allowZeroFallback
+                && !isset($preset[$key])
+                && array_key_exists($key, $fallback)
+                && is_numeric($fallback[$key])
+                && (float) $fallback[$key] === 0.0;
+
             if (!is_numeric($value)
                 || (float) $value < 0
-                || (!$allowZero && (float) $value === 0.0)
+                || ((float) $value === 0.0 && !$zeroFallbackAllowed)
                 || floor((float) $value) !== (float) $value
             ) {
                 $this->errorResult('Choose a server size with valid memory, CPU, and disk limits.');
             }
         }
 
-        return array_map(static fn ($value): int => (int) $value, $limits);
+        return [
+            'memory_mb' => (int) $limits['memory_mb'],
+            'cpu_cores' => (int) $limits['cpu_cores'],
+            'disk_mb' => (int) $limits['disk_mb'],
+            'cpu_limit_changed' => isset($preset['cpu_cores'])
+                || ($cpuCores !== null && (int) $cpuCores !== (int) ($fallback['cpu_cores'] ?? $cpuCores)),
+        ];
     }
 
     private function serverInfo(array $server): ServerInfoResult
@@ -357,15 +397,21 @@ class Provider extends Category implements ProviderInterface
             $this->errorResult('The control panel did not return the server location.');
         }
 
+        $allocationAlias = isset($allocation['alias']) && $allocation['alias'] !== ''
+            ? (string) $allocation['alias']
+            : null;
+        $allocationIp = isset($allocation['ip']) && $allocation['ip'] !== ''
+            ? (string) $allocation['ip']
+            : null;
+        $allocationPort = filter_var($allocation['port'] ?? null, FILTER_VALIDATE_INT);
+
         $result = ServerInfoResult::create()
             ->setInstanceId((string) $attributes['id'])
             ->setState($suspended ? 'suspended' : ($status !== '' ? $status : 'ready'))
             ->setSuspended($suspended)
             ->setLabel((string) $attributes['name'])
-            ->setHostname(null)
-            ->setIpAddress(isset($allocation['alias']) && $allocation['alias'] !== ''
-                ? (string) $allocation['alias']
-                : (isset($allocation['ip']) ? (string) $allocation['ip'] : null))
+            ->setHostname($allocationAlias)
+            ->setIpAddress($allocationIp)
             ->setImage((string) $image)
             ->setSize(sprintf(
                 '%s vCPU / %s MB RAM / %s MB disk',
@@ -385,6 +431,7 @@ class Provider extends Category implements ProviderInterface
                 'database_limit' => $features['databases'] ?? null,
                 'allocation_limit' => $features['allocations'] ?? null,
                 'backup_limit' => $features['backups'] ?? null,
+                'allocation_port' => $allocationPort !== false ? $allocationPort : null,
             ]);
 
         $createdAt = $this->formatDate($attributes['created_at'] ?? null);
@@ -428,7 +475,9 @@ class Provider extends Category implements ProviderInterface
         try {
             $response = $this->client()->request($method, $path, $options);
         } catch (GuzzleException $exception) {
-            $this->errorResult('Could not connect to the control panel.', [], [], $exception);
+            $this->errorResult('Could not connect to the control panel.', [], [
+                'exception_type' => $exception::class,
+            ]);
         }
 
         $status = $response->getStatusCode();
@@ -469,12 +518,11 @@ class Provider extends Category implements ProviderInterface
         }
 
         $stack = HandlerStack::create();
-        $stack->push(Middleware::history($this->guzzleHistory));
         $stack->push(Middleware::tap(
             function (RequestInterface $request): void {
                 $this->getLogger()->debug('Pterodactyl API request', [
                     'method' => $request->getMethod(),
-                    'url' => (string) $request->getUri(),
+                    'url' => $this->safeRequestUrl($request),
                     'body' => $this->safeBody((string) $request->getBody()),
                     'authorization' => '[REDACTED]',
                 ]);
@@ -485,7 +533,7 @@ class Provider extends Category implements ProviderInterface
                     function (ResponseInterface $response) use ($request): void {
                         $this->getLogger()->debug('Pterodactyl API response', [
                             'method' => $request->getMethod(),
-                            'url' => (string) $request->getUri(),
+                            'url' => $this->safeRequestUrl($request),
                             'http_status' => $response->getStatusCode(),
                             'body' => $this->safeBody((string) $response->getBody()),
                         ]);
@@ -494,8 +542,8 @@ class Provider extends Category implements ProviderInterface
                     function (mixed $reason) use ($request): void {
                         $this->getLogger()->debug('Pterodactyl API request failed before a response was received', [
                             'method' => $request->getMethod(),
-                            'url' => (string) $request->getUri(),
-                            'error' => $reason instanceof Throwable ? $reason->getMessage() : 'Unknown request failure',
+                            'url' => $this->safeRequestUrl($request),
+                            'error_type' => $reason instanceof Throwable ? $reason::class : 'Unknown request failure',
                         ]);
                     }
                 );
@@ -513,6 +561,7 @@ class Provider extends Category implements ProviderInterface
             'connect_timeout' => 10,
             'timeout' => 30,
             'http_errors' => false,
+            'allow_redirects' => false,
         ]);
 
         return $this->client;
@@ -583,12 +632,21 @@ class Provider extends Category implements ProviderInterface
 
     private function splitName(?string $name): array
     {
-        $parts = preg_split('/\s+/', trim((string) $name), 2) ?: [];
+        $name = trim((string) $name);
+        if ($name === '') {
+            return ['Customer', 'Account'];
+        }
 
+        $parts = preg_split('/\s+/', $name, 2) ?: [];
         return [
-            $parts[0] ?? 'Customer',
-            $parts[1] ?? 'Account',
+            ($parts[0] ?? '') !== '' ? $parts[0] : 'Customer',
+            isset($parts[1]) && $parts[1] !== '' ? $parts[1] : 'Account',
         ];
+    }
+
+    private function safeRequestUrl(RequestInterface $request): string
+    {
+        return (string) $request->getUri()->withUserInfo('')->withQuery('')->withFragment('');
     }
 
     private function makeUsername(string $email): string
@@ -633,7 +691,10 @@ class Provider extends Category implements ProviderInterface
     private function redactData(array $data): array
     {
         foreach ($data as $key => $value) {
-            if (is_string($key) && preg_match('/password|token|secret|api[_-]?key|authorization/i', $key)) {
+            if (is_string($key) && preg_match(
+                '/password|token|secret|api[_-]?key|authorization|^environment$|email|first[_-]?name|last[_-]?name|username/i',
+                $key
+            )) {
                 $data[$key] = '[REDACTED]';
             } elseif (is_array($value)) {
                 $data[$key] = $this->redactData($value);

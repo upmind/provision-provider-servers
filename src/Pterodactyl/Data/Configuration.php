@@ -23,7 +23,7 @@ class Configuration extends DataSet
     public static function rules(): Rules
     {
         return new Rules([
-            'panel_url' => ['required', 'url'],
+            'panel_url' => ['required', 'url', 'starts_with:https://'],
             'application_api_key' => ['required', 'string'],
             'egg_id' => ['required', 'integer', 'min:1'],
             'startup' => ['required', 'string'],
