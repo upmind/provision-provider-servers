@@ -4,7 +4,6 @@
 help:
 	@echo "Available commands:"
 	@echo "   make help                  : List all available Makefile commands"
-	@echo "   make setup-php83           : Start the dev environment with PHP 8.3"
 	@echo "   make setup-php84           : Start the dev environment with PHP 8.4"
 	@echo "   make setup-php85           : Start the dev environment with PHP 8.5"
 	@echo "   make shell                 : Get an interactive shell on the PHP container"
@@ -14,9 +13,6 @@ help:
 	@echo "   make stop-containers       : Stop the dev environment"
 	@echo "   make kill-containers       : Stop and remove all containers"
 	@echo "   make composer-install      : Install composer dependencies"
-
-# Typing 'make setup-php83' will start the dev environment with PHP 8.3
-setup-php83: stop-containers --prep-dockerfile-php83 start-containers --remove-packages composer-install
 
 # Typing 'make setup-php84' will start the dev environment with PHP 8.4
 setup-php84: stop-containers --prep-dockerfile-php84 start-containers --remove-packages composer-install
@@ -51,10 +47,6 @@ kill-containers:
 # Install composer dependencies
 composer-install:
 	docker compose exec provision-provider-servers composer install --no-interaction
-
-# Copy Dockerfile for PHP 8.3
---prep-dockerfile-php83: --remove-dockerfile --prep-docker-compose-file
-	cp "./.docker/Dockerfile.php83" "./.docker/Dockerfile"
 
 # Copy Dockerfile for PHP 8.4
 --prep-dockerfile-php84: --remove-dockerfile --prep-docker-compose-file

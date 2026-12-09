@@ -3,8 +3,8 @@
     "description": "This provision category contains common functions used in provisioning flows for servers on various popular cloud platforms",
     "type": "library",
     "require": {
-        "php": "^8.3",
-        "upmind/provision-provider-base": "dev-feature/base-v5-support as 5.0.0",
+        "php": "^8.4",
+        "upmind/provision-provider-base": "dev-v5-dev as 5.0.0",
         "upmind/linode-api": "dev-feature/guzzle-8-support as 3.5.0",
         "ext-dom": "*",
         "ext-simplexml": "*"
