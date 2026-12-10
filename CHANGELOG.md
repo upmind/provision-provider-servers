@@ -2,7 +2,7 @@
 
 All notable changes to the package will be documented in this file.
 
-## Unreleased
+## UNRELEASED
 
 - Require PHP 8.4; support PHP 8.4 and 8.5
 - Require `upmind/provision-provider-base` ^5.0
